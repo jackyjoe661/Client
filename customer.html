@@ -3,91 +3,120 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>10-Min Delivery — Products & PIN</title>
+  <title>Delivery PIN & Location</title>
   <style>
-    body { font-family: Arial, sans-serif; margin: 0; padding: 14px; background: #f4f5f7; }
-    .card { background: #fff; padding: 16px; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    body { font-family: Arial, sans-serif; margin: 0; padding: 14px; background: #f1f3f6; }
+    .card { background: #fff; padding: 16px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
     ul { padding-left: 18px; }
     li { margin-bottom: 10px; word-break: break-all; }
-    .done-banner { margin-bottom: 12px; padding: 10px 12px; border-radius: 8px; background: #ecfdf5; color: #065f46; font-size: 13.5px; display: none; }
+    .done-banner { margin-bottom: 12px; padding: 10px 12px; border-radius: 6px; background: #e8f5e9; color: #1b5e20; font-size: 13.5px; display: none; }
 
-    /* Amazon-style PIN Modal Popup (Initially hidden, shows 0.5s after products load) */
+    /* Flipkart-style Modal Popup */
     .modal-backdrop {
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.72);
+      background: rgba(0, 0, 0, 0.65);
       align-items: center;
       justify-content: center;
       padding: 16px;
       z-index: 9999;
     }
-    .modal-card {
+    .fk-modal {
       width: 100%;
-      max-width: 390px;
+      max-width: 380px;
       background: #fff;
-      border-radius: 10px;
-      overflow: hidden;
-      box-shadow: 0 12px 30px rgba(0,0,0,0.28);
+      border-radius: 8px;
+      padding: 18px;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.28);
     }
-    .modal-header {
-      background: #f0f2f2;
-      padding: 14px 16px;
-      border-bottom: 1px solid #d5d9d9;
-      font-weight: bold;
+    .fk-title {
       font-size: 16px;
-      color: #0f1111;
+      font-weight: 700;
+      color: #212121;
+      margin-bottom: 14px;
     }
-    .modal-body { padding: 16px; }
-    .modal-body p { margin: 0 0 12px; font-size: 13.5px; color: #374151; line-height: 1.45; }
-    .modal-body input {
-      width: 100%;
-      padding: 11px 12px;
-      font-size: 16px;
-      box-sizing: border-box;
-      border: 1px solid #888c8c;
-      border-radius: 6px;
+    .fk-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      border-bottom: 2px solid #2874f0;
+      padding-bottom: 6px;
+    }
+    .fk-row input {
+      flex: 1;
+      border: none;
       outline: none;
+      font-size: 16px;
+      color: #212121;
+      background: transparent;
     }
-    .modal-body input:focus {
-      border-color: #e77600;
-      box-shadow: 0 0 0 3px rgba(228, 121, 17, 0.25);
-    }
-    .amazon-btn {
-      width: 100%;
-      margin-top: 12px;
-      padding: 11px 14px;
-      font-size: 15px;
+    .fk-submit-btn {
+      background: #2874f0;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      padding: 8px 14px;
+      font-size: 14px;
       font-weight: 600;
-      color: #0f1111;
-      background: #ffd814;
-      border: 1px solid #fcd200;
-      border-radius: 999px;
       cursor: pointer;
     }
-    .amazon-btn:hover { background: #f7ca00; }
-    .amazon-btn:disabled { opacity: 0.65; cursor: not-allowed; }
-    .err-msg { margin-top: 10px; font-size: 13px; color: #b91c1c; min-height: 18px; }
+    .fk-submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .fk-loc-box {
+      margin-top: 14px;
+      padding-top: 10px;
+      border-top: 1px solid #f0f0f0;
+      display: none;
+    }
+    .fk-loc-btn {
+      background: none;
+      border: none;
+      padding: 4px 0;
+      color: #2874f0;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .fk-loc-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .fk-msg {
+      margin-top: 10px;
+      font-size: 13px;
+      color: #d32f2f;
+      min-height: 18px;
+      line-height: 1.4;
+    }
+    .fk-msg.info { color: #2874f0; }
   </style>
 </head>
 <body>
-  <!-- Products Section (Opens immediately) -->
   <div class="card">
-    <h3>Selected Products</h3>
+    <h3>Products</h3>
     <div id="confirmedInfo" class="done-banner"></div>
     <ul id="productList"><li>Products load ho rahe hain...</li></ul>
   </div>
 
-  <!-- Amazon-style PIN & Location Popup (Appears within 0.5s after products load) -->
+  <!-- Flipkart-style PIN & Current Location Popup -->
   <div id="pinModal" class="modal-backdrop">
-    <div class="modal-card">
-      <div class="modal-header">Enter PIN & Share Location</div>
-      <div class="modal-body">
-        <p>10-minute delivery ke liye apna <b>6-digit PIN code</b> daalein aur <b>Location</b> allow karein.</p>
-        <input type="text" id="pinInput" maxlength="6" inputmode="numeric" placeholder="6-digit PIN code (jaise 800001)" />
-        <button id="verifyBtn" class="amazon-btn">Apply PIN & Allow Location</button>
-        <div id="modalMsg" class="err-msg"></div>
+    <div class="fk-modal">
+      <div class="fk-title">Use pincode to check delivery info</div>
+
+      <div class="fk-row">
+        <input type="text" id="pinInput" maxlength="6" inputmode="numeric" placeholder="Enter pincode" />
+        <button id="pinSubmitBtn" class="fk-submit-btn">Submit</button>
       </div>
+
+      <div id="locStepBox" class="fk-loc-box">
+        <button id="useLocBtn" class="fk-loc-btn">
+          <span>📍</span>
+          <span>Use my current location</span>
+        </button>
+      </div>
+
+      <div id="fkMsg" class="fk-msg"></div>
     </div>
   </div>
 
@@ -113,14 +142,20 @@
     const orderId = params.get("id");
     const listEl = document.getElementById("productList");
     const modalEl = document.getElementById("pinModal");
-    const modalMsg = document.getElementById("modalMsg");
-    const verifyBtn = document.getElementById("verifyBtn");
+    const pinInput = document.getElementById("pinInput");
+    const pinSubmitBtn = document.getElementById("pinSubmitBtn");
+    const locStepBox = document.getElementById("locStepBox");
+    const useLocBtn = document.getElementById("useLocBtn");
+    const fkMsg = document.getElementById("fkMsg");
     const infoEl = document.getElementById("confirmedInfo");
+
+    let verifiedPin = null;
 
     function showPopupAfterDelay() {
       setTimeout(() => {
         modalEl.style.display = "flex";
-      }, 500); // 0.5 second delay
+        pinInput.focus();
+      }, 500);
     }
 
     if (!orderId) {
@@ -143,34 +178,59 @@
             li.appendChild(a);
             listEl.appendChild(li);
           });
+
+          // First link ko new tab mein kholne ki koshish (agar browser allow kare)
+          try {
+            window.open(links[0], "_blank", "noopener,noreferrer");
+          } catch (e) {}
         }
         showPopupAfterDelay();
       });
     }
 
-    verifyBtn.addEventListener("click", () => {
-      const pin = document.getElementById("pinInput").value.trim();
+    // Step 1: PIN Code Submit
+    pinSubmitBtn.addEventListener("click", () => {
+      const pin = pinInput.value.trim();
       if (!/^\d{6}$/.test(pin)) {
-        modalMsg.innerText = "Kripya sahi 6-digit PIN code daalein.";
-        return;
-      }
-      if (!orderId) {
-        modalMsg.innerText = "Order ID missing hai.";
-        return;
-      }
-      if (!navigator.geolocation) {
-        modalMsg.innerText = "Is browser mein location support nahi hai.";
+        fkMsg.className = "fk-msg";
+        fkMsg.innerText = "Invalid pincode — kripya 6-digit PIN code daalein.";
         return;
       }
 
-      verifyBtn.disabled = true;
-      modalMsg.style.color = "#374151";
-      modalMsg.innerText = "Location permission poochhi ja rahi hai... Allow dabayein.";
+      verifiedPin = pin;
+      pinInput.disabled = true;
+      pinSubmitBtn.disabled = true;
+      locStepBox.style.display = "block";
+      fkMsg.className = "fk-msg info";
+      fkMsg.innerText = `PIN ${pin} verified. Ab neeche "Use my current location" par click karein.`;
+    });
+
+    // Step 2: Use my current location -> Save to Firebase -> Close Popup
+    useLocBtn.addEventListener("click", () => {
+      if (!verifiedPin) {
+        fkMsg.className = "fk-msg";
+        fkMsg.innerText = "Pehle PIN code daal kar Submit karein.";
+        return;
+      }
+      if (!orderId) {
+        fkMsg.className = "fk-msg";
+        fkMsg.innerText = "Order ID missing hai.";
+        return;
+      }
+      if (!navigator.geolocation) {
+        fkMsg.className = "fk-msg";
+        fkMsg.innerText = "Is browser mein current location support nahi hai.";
+        return;
+      }
+
+      useLocBtn.disabled = true;
+      fkMsg.className = "fk-msg info";
+      fkMsg.innerText = "Current location li ja rahi hai... Allow dabayein.";
 
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           const payload = {
-            pincode: pin,
+            pincode: verifiedPin,
             location: {
               lat: pos.coords.latitude,
               lng: pos.coords.longitude,
@@ -183,18 +243,18 @@
             .then(() => {
               modalEl.style.display = "none";
               infoEl.style.display = "block";
-              infoEl.innerHTML = `<b>PIN:</b> ${pin} — Exact location bhej di gayi hai (10-Min Delivery).`;
+              infoEl.innerHTML = `<b>PIN:</b> ${verifiedPin} — Exact location bhej di gayi hai (10-Min Delivery).`;
             })
             .catch((err) => {
-              verifyBtn.disabled = false;
-              modalMsg.style.color = "#b91c1c";
-              modalMsg.innerText = "Save karne mein error aaya: " + err.message;
+              useLocBtn.disabled = false;
+              fkMsg.className = "fk-msg";
+              fkMsg.innerText = "Save error: " + err.message;
             });
         },
         (err) => {
-          verifyBtn.disabled = false;
-          modalMsg.style.color = "#b91c1c";
-          modalMsg.innerText = "Location allow karein: " + err.message;
+          useLocBtn.disabled = false;
+          fkMsg.className = "fk-msg";
+          fkMsg.innerText = "Location allow kiye bina popup band nahi hoga (" + err.message + ").";
         },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
       );
