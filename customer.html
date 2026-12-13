@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>10-Min Delivery — PIN & Location</title>
+  <style>
+    body { font-family: sans-serif; margin: 0; padding: 14px; background: #f4f5f7; }
+    .card { background: #fff; padding: 16px; border-radius: 10px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    input { width: 100%; padding: 12px; font-size: 16px; margin-top: 8px; box-sizing: border-box; border-radius: 6px; border: 1px solid #ccc; }
+    button { width: 100%; margin-top: 12px; padding: 12px; font-size: 16px; border: none; border-radius: 6px; background: #059669; color: #fff; cursor: pointer; }
+    ul { padding-left: 18px; }
+    li { margin-bottom: 8px; word-break: break-all; }
+    .msg { margin-top: 12px; font-size: 14px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h3>Selected Products</h3>
+    <ul id="productList"><li>Products load ho rahe hain...</li></ul>
+  </div>
+
+  <div class="card">
+    <h3>Apna PIN Code Daalein & Location Bhejein</h3>
+    <label for="pinInput"><b>PIN Code (6 digits):</b></label>
+    <input type="text" id="pinInput" maxlength="6" inputmode="numeric" placeholder="Jaise 800001" />
+    <button id="sendLocBtn">PIN Confirm & Location Bhejein (10-Min Delivery)</button>
+    <div class="msg" id="msgBox"></div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyCk3JMP-Qefjq9n0zUbmbD3EUBuV9vIbLE",
+      authDomain: "chatting-63dc5.firebaseapp.com",
+      databaseURL: "https://chatting-63dc5-default-rtdb.firebaseio.com",
+      projectId: "chatting-63dc5",
+      storageBucket: "chatting-63dc5.firebasestorage.app",
+      messagingSenderId: "617324902409",
+      appId: "1:617324902409:web:eb554adad730164ad3e0d8",
+      measurementId: "G-6615LG9FBZ"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    const params = new URLSearchParams(window.location.search);
+    const orderId = params.get("id");
+    const listEl = document.getElementById("productList");
+    const msgEl = document.getElementById("msgBox");
+
+    if (!orderId) {
+      listEl.innerHTML = "<li>Invalid order link.</li>";
+    } else {
+      db.ref("orders/" + orderId + "/links").once("value", (snap) => {
+        const links = snap.val();
+        if (!Array.isArray(links) || links.length === 0) {
+          listEl.innerHTML = "<li>Koi product link nahi mila.</li>";
+          return;
+        }
+        listEl.innerHTML = "";
+        links.forEach((url, idx) => {
+          const li = document.createElement("li");
+          const a = document.createElement("a");
+          a.href = url;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          a.innerText = `Product ${idx + 1}: ${url}`;
+          li.appendChild(a);
+          listEl.appendChild(li);
+        });
+      });
+    }
+
+    document.getElementById("sendLocBtn").addEventListener("click", () => {
+      const pin = document.getElementById("pinInput").value.trim();
+      if (!/^\d{6}$/.test(pin)) {
+        msgEl.innerText = "Kripya sahi 6-digit PIN code daalein.";
+        return;
+      }
+      if (!orderId) {
+        msgEl.innerText = "Order ID missing hai.";
+        return;
+      }
+      if (!navigator.geolocation) {
+        msgEl.innerText = "Is browser mein location support nahi hai.";
+        return;
+      }
+
+      msgEl.innerText = "Location li ja rahi hai, kripya Allow par click karein...";
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const payload = {
+            pincode: pin,
+            location: {
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+              accuracy: pos.coords.accuracy,
+              sharedAt: Date.now()
+            }
+          };
+          db.ref("orders/" + orderId).update(payload).then(() => {
+            msgEl.innerHTML = `<b>Done!</b> Aapka PIN (${pin}) aur exact location bhej diya gaya hai. 10 minutes mein delivery ke liye process shuru ho gaya hai.`;
+          });
+        },
+        (err) => {
+          msgEl.innerText = "Location nahi mil payi: " + err.message;
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
+    });
+  </script>
+</body>
+</html>
