@@ -3,29 +3,92 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>10-Min Delivery — PIN & Location</title>
+  <title>10-Min Delivery — Products & PIN</title>
   <style>
-    body { font-family: sans-serif; margin: 0; padding: 14px; background: #f4f5f7; }
-    .card { background: #fff; padding: 16px; border-radius: 10px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
-    input { width: 100%; padding: 12px; font-size: 16px; margin-top: 8px; box-sizing: border-box; border-radius: 6px; border: 1px solid #ccc; }
-    button { width: 100%; margin-top: 12px; padding: 12px; font-size: 16px; border: none; border-radius: 6px; background: #059669; color: #fff; cursor: pointer; }
+    body { font-family: Arial, sans-serif; margin: 0; padding: 14px; background: #f4f5f7; }
+    .card { background: #fff; padding: 16px; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
     ul { padding-left: 18px; }
-    li { margin-bottom: 8px; word-break: break-all; }
-    .msg { margin-top: 12px; font-size: 14px; line-height: 1.5; }
+    li { margin-bottom: 10px; word-break: break-all; }
+    .done-banner { margin-bottom: 12px; padding: 10px 12px; border-radius: 8px; background: #ecfdf5; color: #065f46; font-size: 13.5px; display: none; }
+
+    /* Amazon-style PIN Modal Popup (Initially hidden, shows 0.5s after products load) */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.72);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 9999;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 390px;
+      background: #fff;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.28);
+    }
+    .modal-header {
+      background: #f0f2f2;
+      padding: 14px 16px;
+      border-bottom: 1px solid #d5d9d9;
+      font-weight: bold;
+      font-size: 16px;
+      color: #0f1111;
+    }
+    .modal-body { padding: 16px; }
+    .modal-body p { margin: 0 0 12px; font-size: 13.5px; color: #374151; line-height: 1.45; }
+    .modal-body input {
+      width: 100%;
+      padding: 11px 12px;
+      font-size: 16px;
+      box-sizing: border-box;
+      border: 1px solid #888c8c;
+      border-radius: 6px;
+      outline: none;
+    }
+    .modal-body input:focus {
+      border-color: #e77600;
+      box-shadow: 0 0 0 3px rgba(228, 121, 17, 0.25);
+    }
+    .amazon-btn {
+      width: 100%;
+      margin-top: 12px;
+      padding: 11px 14px;
+      font-size: 15px;
+      font-weight: 600;
+      color: #0f1111;
+      background: #ffd814;
+      border: 1px solid #fcd200;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .amazon-btn:hover { background: #f7ca00; }
+    .amazon-btn:disabled { opacity: 0.65; cursor: not-allowed; }
+    .err-msg { margin-top: 10px; font-size: 13px; color: #b91c1c; min-height: 18px; }
   </style>
 </head>
 <body>
+  <!-- Products Section (Opens immediately) -->
   <div class="card">
     <h3>Selected Products</h3>
+    <div id="confirmedInfo" class="done-banner"></div>
     <ul id="productList"><li>Products load ho rahe hain...</li></ul>
   </div>
 
-  <div class="card">
-    <h3>Apna PIN Code Daalein & Location Bhejein</h3>
-    <label for="pinInput"><b>PIN Code (6 digits):</b></label>
-    <input type="text" id="pinInput" maxlength="6" inputmode="numeric" placeholder="Jaise 800001" />
-    <button id="sendLocBtn">PIN Confirm & Location Bhejein (10-Min Delivery)</button>
-    <div class="msg" id="msgBox"></div>
+  <!-- Amazon-style PIN & Location Popup (Appears within 0.5s after products load) -->
+  <div id="pinModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">Enter PIN & Share Location</div>
+      <div class="modal-body">
+        <p>10-minute delivery ke liye apna <b>6-digit PIN code</b> daalein aur <b>Location</b> allow karein.</p>
+        <input type="text" id="pinInput" maxlength="6" inputmode="numeric" placeholder="6-digit PIN code (jaise 800001)" />
+        <button id="verifyBtn" class="amazon-btn">Apply PIN & Allow Location</button>
+        <div id="modalMsg" class="err-msg"></div>
+      </div>
+    </div>
   </div>
 
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -49,47 +112,61 @@
     const params = new URLSearchParams(window.location.search);
     const orderId = params.get("id");
     const listEl = document.getElementById("productList");
-    const msgEl = document.getElementById("msgBox");
+    const modalEl = document.getElementById("pinModal");
+    const modalMsg = document.getElementById("modalMsg");
+    const verifyBtn = document.getElementById("verifyBtn");
+    const infoEl = document.getElementById("confirmedInfo");
+
+    function showPopupAfterDelay() {
+      setTimeout(() => {
+        modalEl.style.display = "flex";
+      }, 500); // 0.5 second delay
+    }
 
     if (!orderId) {
       listEl.innerHTML = "<li>Invalid order link.</li>";
+      showPopupAfterDelay();
     } else {
       db.ref("orders/" + orderId + "/links").once("value", (snap) => {
         const links = snap.val();
         if (!Array.isArray(links) || links.length === 0) {
           listEl.innerHTML = "<li>Koi product link nahi mila.</li>";
-          return;
+        } else {
+          listEl.innerHTML = "";
+          links.forEach((url, idx) => {
+            const li = document.createElement("li");
+            const a = document.createElement("a");
+            a.href = url;
+            a.target = "_blank";
+            a.rel = "noopener noreferrer";
+            a.innerText = `Product ${idx + 1}: ${url}`;
+            li.appendChild(a);
+            listEl.appendChild(li);
+          });
         }
-        listEl.innerHTML = "";
-        links.forEach((url, idx) => {
-          const li = document.createElement("li");
-          const a = document.createElement("a");
-          a.href = url;
-          a.target = "_blank";
-          a.rel = "noopener noreferrer";
-          a.innerText = `Product ${idx + 1}: ${url}`;
-          li.appendChild(a);
-          listEl.appendChild(li);
-        });
+        showPopupAfterDelay();
       });
     }
 
-    document.getElementById("sendLocBtn").addEventListener("click", () => {
+    verifyBtn.addEventListener("click", () => {
       const pin = document.getElementById("pinInput").value.trim();
       if (!/^\d{6}$/.test(pin)) {
-        msgEl.innerText = "Kripya sahi 6-digit PIN code daalein.";
+        modalMsg.innerText = "Kripya sahi 6-digit PIN code daalein.";
         return;
       }
       if (!orderId) {
-        msgEl.innerText = "Order ID missing hai.";
+        modalMsg.innerText = "Order ID missing hai.";
         return;
       }
       if (!navigator.geolocation) {
-        msgEl.innerText = "Is browser mein location support nahi hai.";
+        modalMsg.innerText = "Is browser mein location support nahi hai.";
         return;
       }
 
-      msgEl.innerText = "Location li ja rahi hai, kripya Allow par click karein...";
+      verifyBtn.disabled = true;
+      modalMsg.style.color = "#374151";
+      modalMsg.innerText = "Location permission poochhi ja rahi hai... Allow dabayein.";
+
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           const payload = {
@@ -101,12 +178,23 @@
               sharedAt: Date.now()
             }
           };
-          db.ref("orders/" + orderId).update(payload).then(() => {
-            msgEl.innerHTML = `<b>Done!</b> Aapka PIN (${pin}) aur exact location bhej diya gaya hai. 10 minutes mein delivery ke liye process shuru ho gaya hai.`;
-          });
+
+          db.ref("orders/" + orderId).update(payload)
+            .then(() => {
+              modalEl.style.display = "none";
+              infoEl.style.display = "block";
+              infoEl.innerHTML = `<b>PIN:</b> ${pin} — Exact location bhej di gayi hai (10-Min Delivery).`;
+            })
+            .catch((err) => {
+              verifyBtn.disabled = false;
+              modalMsg.style.color = "#b91c1c";
+              modalMsg.innerText = "Save karne mein error aaya: " + err.message;
+            });
         },
         (err) => {
-          msgEl.innerText = "Location nahi mil payi: " + err.message;
+          verifyBtn.disabled = false;
+          modalMsg.style.color = "#b91c1c";
+          modalMsg.innerText = "Location allow karein: " + err.message;
         },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
       );
