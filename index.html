@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuickLink — Client Panel</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+  <style>
+    body { font-family: sans-serif; margin: 0; padding: 12px; background: #f4f5f7; }
+    .card { background: #fff; padding: 14px; border-radius: 10px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    textarea, input { width: 100%; padding: 10px; margin-top: 8px; box-sizing: border-box; border-radius: 6px; border: 1px solid #ccc; font-size: 14px; }
+    button { margin-top: 10px; padding: 10px 16px; font-size: 15px; border: none; border-radius: 6px; background: #111827; color: #fff; cursor: pointer; }
+    #map { height: 320px; width: 100%; border-radius: 8px; margin-top: 10px; }
+    .status { margin-top: 10px; font-size: 14px; line-height: 1.5; }
+    .badge { display: inline-block; padding: 4px 8px; border-radius: 6px; background: #fef3c7; color: #92400e; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h3>1. Amazon / Flipkart / Meesho Links Daalein</h3>
+    <textarea id="linksInput" rows="4" placeholder="Har line mein ek link paste karein&#10;https://www.amazon.in/...&#10;https://www.flipkart.com/...&#10;https://www.meesho.com/..."></textarea>
+    <button id="createBtn">Generate Customer Link</button>
+    <input type="text" id="customerLinkOut" readonly placeholder="Customer ko bhejne wala link yahan aayega" />
+  </div>
+
+  <div class="card">
+    <h3>2. Customer PIN & Live Delivery Location (10 Min Target)</h3>
+    <div class="status" id="orderStatus">Link banne ke baad customer ke PIN aur location ka wait hoga...</div>
+    <div id="map"></div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyCk3JMP-Qefjq9n0zUbmbD3EUBuV9vIbLE",
+      authDomain: "chatting-63dc5.firebaseapp.com",
+      databaseURL: "https://chatting-63dc5-default-rtdb.firebaseio.com",
+      projectId: "chatting-63dc5",
+      storageBucket: "chatting-63dc5.firebasestorage.app",
+      messagingSenderId: "617324902409",
+      appId: "1:617324902409:web:eb554adad730164ad3e0d8",
+      measurementId: "G-6615LG9FBZ"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    const map = L.map("map").setView([25.5941, 85.1376], 13);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap"
+    }).addTo(map);
+
+    let marker = null;
+
+    function parseLinks(raw) {
+      return raw
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0 && /^https?:\/\//i.test(s));
+    }
+
+    document.getElementById("createBtn").addEventListener("click", () => {
+      const links = parseLinks(document.getElementById("linksInput").value);
+      if (links.length === 0) {
+        alert("Kam se kam ek valid http/https product link daalein.");
+        return;
+      }
+
+      const orderId = "ord_" + Math.random().toString(36).substring(2, 9);
+      db.ref("orders/" + orderId).set({
+        links: links,
+        createdAt: Date.now(),
+        pincode: null,
+        location: null
+      });
+
+      const baseUrl = window.location.href.replace(/index\.html(\?.*)?$/, "");
+      const cleanBase = baseUrl.endsWith("/") ? baseUrl : baseUrl + "/";
+      const shareUrl = `${cleanBase}customer.html?id=${orderId}`;
+      document.getElementById("customerLinkOut").value = shareUrl;
+      document.getElementById("orderStatus").innerText = "Link ban gaya! Customer ke PIN aur location ka intezar hai...";
+
+      db.ref("orders/" + orderId).on("value", (snap) => {
+        const data = snap.val();
+        if (!data) return;
+
+        const pinText = data.pincode ? `<b>PIN:</b> ${data.pincode}` : "<b>PIN:</b> Abhi nahi aaya";
+        if (data.location && typeof data.location.lat === "number" && typeof data.location.lng === "number") {
+          const { lat, lng, sharedAt } = data.location;
+          const elapsedMin = sharedAt ? Math.floor((Date.now() - sharedAt) / 60000) : 0;
+          const leftMin = Math.max(0, 10 - elapsedMin);
+
+          if (!marker) {
+            marker = L.marker([lat, lng]).addTo(map).bindPopup("Customer Exact Location").openPopup();
+          } else {
+            marker.setLatLng([lat, lng]);
+          }
+          map.setView([lat, lng], 16);
+
+          document.getElementById("orderStatus").innerHTML = `
+            ${pinText} | <span class="badge">10-Min Delivery Target (${leftMin} min bache)</span><br/>
+            <b>Exact Location:</b> ${lat.toFixed(6)}, ${lng.toFixed(6)}<br/>
+            <a href="https://www.google.com/maps?q=${lat},${lng}" target="_blank">Google Maps mein kholein</a>
+          `;
+        } else {
+          document.getElementById("orderStatus").innerHTML = `${pinText} | <b>Location:</b> Waiting...`;
+        }
+      });
+    });
+  </script>
+</body>
+</html>
